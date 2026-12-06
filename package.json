@@ -1,0 +1,15 @@
+{
+  "name": "recipe-catalogue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A file-backed recipe catalogue with scalable portions, linked recipes and tag search.",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "validate": "node tools/validate.js",
+    "validate:strict": "node tools/validate.js --strict"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

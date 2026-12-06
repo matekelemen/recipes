@@ -1,0 +1,196 @@
+{
+  "aliases": {
+    "mg": "mg",
+    "milligram": "mg",
+    "milligrams": "mg",
+    "g": "g",
+    "gram": "g",
+    "grams": "g",
+    "kg": "kg",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "kilo": "kg",
+    "kilos": "kg",
+    "ml": "ml",
+    "millilitre": "ml",
+    "millilitres": "ml",
+    "milliliter": "ml",
+    "milliliters": "ml",
+    "cl": "cl",
+    "centilitre": "cl",
+    "centilitres": "cl",
+    "centiliter": "cl",
+    "centiliters": "cl",
+    "dl": "dl",
+    "decilitre": "dl",
+    "decilitres": "dl",
+    "deciliter": "dl",
+    "deciliters": "dl",
+    "l": "l",
+    "litre": "l",
+    "litres": "l",
+    "liter": "l",
+    "liters": "l",
+    "tsp": "tsp",
+    "tsps": "tsp",
+    "teaspoon": "tsp",
+    "teaspoons": "tsp",
+    "tbsp": "tbsp",
+    "tbsps": "tbsp",
+    "tablespoon": "tbsp",
+    "tablespoons": "tbsp",
+    "cup": "cup",
+    "cups": "cup",
+    "piece": "piece",
+    "pieces": "piece",
+    "pc": "piece",
+    "pcs": "piece",
+    "clove": "clove",
+    "cloves": "clove",
+    "can": "can",
+    "cans": "can",
+    "tin": "can",
+    "tins": "can",
+    "sheet": "sheet",
+    "sheets": "sheet",
+    "slice": "slice",
+    "slices": "slice",
+    "sprig": "sprig",
+    "sprigs": "sprig",
+    "bunch": "bunch",
+    "bunches": "bunch",
+    "stalk": "stalk",
+    "stalks": "stalk",
+    "pinch": "pinch",
+    "pinches": "pinch",
+    "handful": "handful",
+    "handfuls": "handful",
+    "portion": "portion",
+    "portions": "portion",
+    "serving": "portion",
+    "servings": "portion"
+  },
+  "units": {
+    "mg": {
+      "kind": "mass",
+      "factor": 0.001,
+      "symbol": "mg"
+    },
+    "g": {
+      "kind": "mass",
+      "factor": 1,
+      "symbol": "g"
+    },
+    "kg": {
+      "kind": "mass",
+      "factor": 1000,
+      "symbol": "kg"
+    },
+    "ml": {
+      "kind": "volume",
+      "factor": 1,
+      "symbol": "ml"
+    },
+    "cl": {
+      "kind": "volume",
+      "factor": 10,
+      "symbol": "cl"
+    },
+    "dl": {
+      "kind": "volume",
+      "factor": 100,
+      "symbol": "dl"
+    },
+    "l": {
+      "kind": "volume",
+      "factor": 1000,
+      "symbol": "l"
+    },
+    "tsp": {
+      "kind": "volume",
+      "factor": 5,
+      "symbol": "tsp",
+      "fractional": true
+    },
+    "tbsp": {
+      "kind": "volume",
+      "factor": 15,
+      "symbol": "tbsp",
+      "fractional": true
+    },
+    "cup": {
+      "kind": "volume",
+      "factor": 240,
+      "one": "cup",
+      "many": "cups",
+      "fractional": true
+    },
+    "piece": {
+      "kind": "count",
+      "factor": 1,
+      "one": "piece",
+      "many": "pieces"
+    },
+    "clove": {
+      "kind": "count",
+      "factor": 1,
+      "one": "clove",
+      "many": "cloves"
+    },
+    "can": {
+      "kind": "count",
+      "factor": 1,
+      "one": "can",
+      "many": "cans"
+    },
+    "sheet": {
+      "kind": "count",
+      "factor": 1,
+      "one": "sheet",
+      "many": "sheets"
+    },
+    "slice": {
+      "kind": "count",
+      "factor": 1,
+      "one": "slice",
+      "many": "slices"
+    },
+    "sprig": {
+      "kind": "count",
+      "factor": 1,
+      "one": "sprig",
+      "many": "sprigs"
+    },
+    "bunch": {
+      "kind": "count",
+      "factor": 1,
+      "one": "bunch",
+      "many": "bunches"
+    },
+    "stalk": {
+      "kind": "count",
+      "factor": 1,
+      "one": "stalk",
+      "many": "stalks"
+    },
+    "pinch": {
+      "kind": "count",
+      "factor": 1,
+      "one": "pinch",
+      "many": "pinches"
+    },
+    "handful": {
+      "kind": "count",
+      "factor": 1,
+      "one": "handful",
+      "many": "handfuls"
+    },
+    "portion": {
+      "kind": "portion",
+      "factor": 1,
+      "one": "portion",
+      "many": "portions",
+      "fractional": true
+    }
+  }
+}

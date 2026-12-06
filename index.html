@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A small, file-backed recipe catalogue that scales portions, links component recipes and searches by tag." />
+    <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171510" media="(prefers-color-scheme: dark)" />
+    <title>Recipe catalogue</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#/" aria-label="Recipe catalogue">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M6 14h20c0 7-4.5 12-10 12S6 21 6 14Z" />
+            <path d="M16 14V6m0 0c2.8 0 5 1.8 5 4.5M16 6c-2.8 0-5 1.8-5 4.5" />
+            <path d="M10 26h12" />
+          </svg>
+          <span class="brand-text">
+            <strong>Recipe Catalogue</strong>
+          </span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#/">Catalogue</a>
+          <a href="README.md">Format</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="diagnostics-shell">
+      <div id="diagnostics" class="diagnostics" aria-live="polite"></div>
+    </div>
+
+    <main id="app" tabindex="-1">
+      <noscript>
+        <div class="fatal-state">
+          <p class="eyebrow">JavaScript required</p>
+          <h1>The catalogue needs JavaScript.</h1>
+          <p>Recipes are loaded and validated in the browser. Enable JavaScript and reload the page.</p>
+        </div>
+      </noscript>
+    </main>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
