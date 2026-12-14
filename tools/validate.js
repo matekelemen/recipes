@@ -20,8 +20,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const strict = process.argv.includes('--strict');
 
 try {
-  const [recipeSchema, manifestSchema, units, manifest] = await Promise.all([
+  const [recipeSchema, translationSchema, manifestSchema, units, manifest] = await Promise.all([
     readJson('schema/recipe.schema.json'),
+    readJson('schema/translation.schema.json'),
     readJson('schema/manifest.schema.json'),
     readJson('data/units.json'),
     readJson('recipes/manifest.json'),
@@ -55,7 +56,7 @@ try {
     }),
   );
 
-  const catalogue = buildCatalogue(entries, { schema: recipeSchema, units });
+  const catalogue = buildCatalogue(entries, { schema: recipeSchema, translationSchema, units });
   const warnings = [
     ...catalogue.warnings,
     ...unlisted.map((file) => ({

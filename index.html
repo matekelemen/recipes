@@ -11,23 +11,24 @@
     <link rel="stylesheet" href="assets/styles.css" />
   </head>
   <body>
-    <a class="skip-link" href="#app">Skip to content</a>
+    <a class="skip-link" href="#app" data-i18n="site.skip">Skip to content</a>
 
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="#/" aria-label="Recipe catalogue">
+        <a class="brand" href="#/" aria-label="Recipe catalogue" data-i18n-attr="aria-label: site.title">
           <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
             <path d="M6 14h20c0 7-4.5 12-10 12S6 21 6 14Z" />
             <path d="M16 14V6m0 0c2.8 0 5 1.8 5 4.5M16 6c-2.8 0-5 1.8-5 4.5" />
             <path d="M10 26h12" />
           </svg>
           <span class="brand-text">
-            <strong>Recipe Catalogue</strong>
+            <strong data-i18n="site.brand">Recipe Catalogue</strong>
           </span>
         </a>
-        <nav class="site-nav" aria-label="Primary">
-          <a href="#/">Catalogue</a>
-          <a href="README.md">Format</a>
+        <nav class="site-nav" aria-label="Primary" data-i18n-attr="aria-label: nav.primary">
+          <a href="#/" data-i18n="nav.catalogue">Catalogue</a>
+          <a href="README.md" data-i18n="nav.format">Format</a>
+          <div class="lang-switch" id="lang-switch" role="group" aria-label="Language" data-i18n-attr="aria-label: lang.switch"></div>
         </nav>
       </div>
     </header>

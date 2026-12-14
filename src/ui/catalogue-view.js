@@ -1,86 +1,88 @@
 import { fold } from '../catalogue.js';
+import { categoryLabel, collator, rt, t, tagLabel } from '../i18n.js';
 import { searchRecipes } from '../search.js';
-import { escapeHtml, pluralize, tagPillHtml } from './dom.js';
+import { escapeHtml, tagPillHtml } from './dom.js';
 
-const MODE_HINTS = {
-  any: 'Showing recipes that match at least one included tag.',
-  all: 'Showing recipes that match every included tag.',
-  covered:
-    'Showing recipes whose tags in every selected category are all included. Extra selected tags are fine — this is the “cook with what I have” mode.',
-  only:
-    'Showing recipes that match every included tag and carry no other tags in those categories. Ingredient tags are not restricted.',
-};
+const MODES = ['any', 'all', 'covered', 'only'];
 
 export function renderCatalogueView(root, { catalogue, search }) {
   const recipes = catalogue.recipes;
   const tagCount = catalogue.tagGroups.reduce((total, group) => total + group.values.length, 0);
-  const categoryLabels = new Map(catalogue.tagGroups.map((group) => [group.key, group.label]));
+  const compare = collator().compare;
+  const tagGroupsView = catalogue.tagGroups.map((group) => ({
+    ...group,
+    label: categoryLabel(group.key, group.label),
+    values: group.values
+      .map((tag) => ({ ...tag, label: tagLabel(tag) }))
+      .sort((a, b) => compare(a.label, b.label)),
+  }));
+  const categoryLabels = new Map(tagGroupsView.map((group) => [group.key, group.label]));
 
   root.innerHTML = `
     <section class="hero">
-      <p class="eyebrow">${recipes.length} ${pluralize(recipes.length, 'recipe')}</p>
+      <p class="eyebrow">${escapeHtml(t('cat.recipeCount', { count: recipes.length }))}</p>
     </section>
 
     <div class="catalogue-layout">
-      <aside class="search-panel" aria-label="Search the catalogue">
+      <aside class="search-panel" aria-label="${escapeHtml(t('cat.searchPanel'))}">
         <div class="panel-heading">
-          <h2>Find a recipe</h2>
-          <button type="button" class="text-button" id="reset-search">Reset</button>
+          <h2>${escapeHtml(t('cat.find'))}</h2>
+          <button type="button" class="text-button" id="reset-search">${escapeHtml(t('cat.reset'))}</button>
         </div>
 
         <label class="field">
-          <span class="field-label">Search</span>
+          <span class="field-label">${escapeHtml(t('cat.search'))}</span>
           <span class="search-input-wrap">
             <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m13 13 4 4"></path></svg>
-            <input id="recipe-query" type="search" placeholder="Title, ingredient, step…" autocomplete="off" value="${escapeHtml(search.query)}" />
+            <input id="recipe-query" type="search" placeholder="${escapeHtml(t('cat.searchPlaceholder'))}" autocomplete="off" value="${escapeHtml(search.query)}" />
           </span>
         </label>
 
         <div class="tag-heading">
-          <h2>Tags</h2>
-          <span class="tag-total" id="tag-total">${tagCount} available</span>
+          <h2>${escapeHtml(t('cat.tags'))}</h2>
+          <span class="tag-total" id="tag-total">${escapeHtml(t('cat.tagsAvailable', { count: tagCount }))}</span>
         </div>
         <label class="field field--tag-search">
-          <span class="field-label">Find a tag</span>
+          <span class="field-label">${escapeHtml(t('cat.findTag'))}</span>
           <span class="search-input-wrap">
             <svg class="search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m13 13 4 4"></path></svg>
-            <input id="tag-query" type="search" placeholder="Filter tags…" autocomplete="off" value="${escapeHtml(search.tagQuery)}" />
+            <input id="tag-query" type="search" placeholder="${escapeHtml(t('cat.filterTags'))}" autocomplete="off" value="${escapeHtml(search.tagQuery)}" />
           </span>
         </label>
         <div class="tag-legend" aria-hidden="true">
-          <span><i class="legend-dot legend-dot--include"></i>include</span>
-          <span><i class="legend-dot legend-dot--exclude"></i>exclude</span>
+          <span><i class="legend-dot legend-dot--include"></i>${escapeHtml(t('cat.include'))}</span>
+          <span><i class="legend-dot legend-dot--exclude"></i>${escapeHtml(t('cat.exclude'))}</span>
         </div>
         <p class="selection-summary" id="selection-summary"></p>
 
         <div class="tag-groups" id="tag-groups">
-          ${catalogue.tagGroups.map((group) => tagGroupHtml(group, search)).join('')}
-          ${catalogue.tagGroups.length === 0 ? '<p class="muted">No tags were found in the recipe files.</p>' : ''}
+          ${tagGroupsView.map((group) => tagGroupHtml(group, search)).join('')}
+          ${tagGroupsView.length === 0 ? `<p class="muted">${escapeHtml(t('cat.noTags'))}</p>` : ''}
         </div>
         <p class="tag-empty muted" id="tag-no-results" hidden></p>
       </aside>
 
-      <section class="results" aria-label="Recipe results">
+      <section class="results" aria-label="${escapeHtml(t('cat.results'))}">
         <div class="results-heading">
           <div>
-            <p class="eyebrow">Recipes</p>
+            <p class="eyebrow">${escapeHtml(t('cat.recipes'))}</p>
             <p class="result-count" id="result-count" aria-live="polite"></p>
           </div>
           <div class="result-controls">
             <label class="compact-field">
-              <span>Match</span>
+              <span>${escapeHtml(t('cat.match'))}</span>
               <select id="mode-select">
-                <option value="any"${search.mode === 'any' ? ' selected' : ''}>Any tag</option>
-                <option value="all"${search.mode === 'all' ? ' selected' : ''}>All tags</option>
-                <option value="covered"${search.mode === 'covered' ? ' selected' : ''}>Fully covered</option>
-                <option value="only"${search.mode === 'only' ? ' selected' : ''}>Only these</option>
+                ${MODES.map(
+                  (mode) =>
+                    `<option value="${mode}"${search.mode === mode ? ' selected' : ''}>${escapeHtml(t(`cat.mode.${mode}`))}</option>`,
+                ).join('')}
               </select>
             </label>
             <label class="compact-field">
-              <span>Sort</span>
+              <span>${escapeHtml(t('cat.sort'))}</span>
               <select id="sort-select">
-                <option value="fit"${search.sort === 'fit' ? ' selected' : ''}>Best fit</option>
-                <option value="title"${search.sort === 'title' ? ' selected' : ''}>A–Z</option>
+                <option value="fit"${search.sort === 'fit' ? ' selected' : ''}>${escapeHtml(t('cat.sort.fit'))}</option>
+                <option value="title"${search.sort === 'title' ? ' selected' : ''}>${escapeHtml(t('cat.sort.title'))}</option>
               </select>
             </label>
           </div>
@@ -182,15 +184,18 @@ export function renderCatalogueView(root, { catalogue, search }) {
     }
 
     tagTotal.textContent = query
-      ? `${visibleTotal} ${pluralize(visibleTotal, 'tag')} shown`
-      : `${tagCount} available`;
+      ? t('cat.tagsShown', { count: visibleTotal })
+      : t('cat.tagsAvailable', { count: tagCount });
     tagNoResults.hidden = !query || visibleTotal > 0;
     tagNoResults.textContent =
-      query && visibleTotal === 0 ? `No tags match “${search.tagQuery.trim()}”.` : '';
+      query && visibleTotal === 0 ? t('cat.noTagMatch', { query: search.tagQuery.trim() }) : '';
   }
 
   function updateResults() {
-    const hits = searchRecipes(recipes, search);
+    const hits = searchRecipes(recipes, search, {
+      title: (recipe) => rt(recipe, 'title'),
+      compare,
+    });
     const hasFilters =
       search.include.size > 0 || search.exclude.size > 0 || search.query.trim() !== '';
     const hasAnyFilter = hasFilters || search.tagQuery.trim() !== '';
@@ -198,10 +203,10 @@ export function renderCatalogueView(root, { catalogue, search }) {
     if (hits.length === 0) {
       resultsGrid.innerHTML = `
         <div class="empty-state">
-          <p class="eyebrow">Nothing on the shelf</p>
-          <h3>No recipes match.</h3>
-          <p>Try removing a tag or widening the match mode.</p>
-          <button type="button" class="button" data-reset-search>Reset search</button>
+          <p class="eyebrow">${escapeHtml(t('cat.empty.eyebrow'))}</p>
+          <h3>${escapeHtml(t('cat.empty.title'))}</h3>
+          <p>${escapeHtml(t('cat.empty.body'))}</p>
+          <button type="button" class="button" data-reset-search>${escapeHtml(t('cat.empty.reset'))}</button>
         </div>`;
       resultsGrid.querySelector('[data-reset-search]').addEventListener('click', reset);
     } else {
@@ -212,20 +217,20 @@ export function renderCatalogueView(root, { catalogue, search }) {
 
     const total = recipes.length;
     resultCount.textContent = hasFilters
-      ? `${hits.length} of ${total} ${pluralize(total, 'recipe')}`
-      : `All ${total} ${pluralize(total, 'recipe')}`;
+      ? t('cat.someOf', { shown: hits.length, total })
+      : t('cat.all', { total });
 
     const included = search.include.size;
     const excluded = search.exclude.size;
     selectionSummary.textContent =
       included || excluded
-        ? `${included} included · ${excluded} excluded`
-        : 'No tags selected';
+        ? t('cat.selection', { included, excluded })
+        : t('cat.noSelection');
     resetButton.disabled = !hasAnyFilter && search.mode === 'any' && search.sort === 'fit';
     modeHint.textContent =
       included === 0
-        ? 'Select tags to narrow the catalogue. Match modes apply to the included tags; “Fully covered” is useful for cooking with what you have.'
-        : MODE_HINTS[search.mode] ?? MODE_HINTS.any;
+        ? t('cat.hint.none')
+        : t(`cat.hint.${MODES.includes(search.mode) ? search.mode : 'any'}`);
   }
 }
 
@@ -238,7 +243,7 @@ function tagGroupHtml(group, search) {
   const heading = `
     <span class="category-dot" data-category="${escapeHtml(group.key)}"></span>
     <${titleTag} class="tag-group-title">${escapeHtml(group.label)}</${titleTag}>
-    ${group.automatic ? '<span class="auto-badge">auto</span>' : ''}
+    ${group.automatic ? `<span class="auto-badge">${escapeHtml(t('cat.auto'))}</span>` : ''}
     <span class="tag-group-count">${group.values.length}</span>`;
   const chips = group.values
     .map((tag) => tagChipHtml(group.key, tag, search))
@@ -296,12 +301,10 @@ function syncChip(chip, search) {
   chip.setAttribute('aria-pressed', String(state === 'include'));
   chip.querySelector('.tag-mark').textContent =
     state === 'include' ? '+' : state === 'exclude' ? '−' : '';
-  chip.title =
-    state === 'include'
-      ? `${label}: included — click to exclude`
-      : state === 'exclude'
-        ? `${label}: excluded — click to clear`
-        : `${label}: click to include`;
+  chip.title = t(
+    state === 'include' ? 'chip.included' : state === 'exclude' ? 'chip.excluded' : 'chip.off',
+    { label },
+  );
   chip.setAttribute('aria-label', chip.title);
 }
 
@@ -321,36 +324,41 @@ function cardHtml(hit, search, categoryLabels) {
   const { recipe, score } = hit;
   const authoredTags = recipe.tagList.filter((tag) => tag.category !== 'ingredient');
   const cuisine = authoredTags.find((tag) => tag.category === 'cuisine');
+  const title = rt(recipe, 'title');
+  const description = rt(recipe, 'description');
+  const time = rt(recipe, 'time');
   const tags = authoredTags
-    .map((tag) =>
-      tagPillHtml(tag, {
-        title: `${categoryLabels.get(tag.category) ?? tag.category}: ${tag.label}`,
-      }),
-    )
+    .map((tag) => {
+      const label = tagLabel(tag);
+      return tagPillHtml(
+        { ...tag, label },
+        { title: `${categoryLabels.get(tag.category) ?? tag.category}: ${label}` },
+      );
+    })
     .join('');
   const meta = [
-    recipe.time ? escapeHtml(recipe.time) : '',
-    `Serves ${escapeHtml(recipe.servings)}`,
+    time ? escapeHtml(time) : '',
+    escapeHtml(t('cat.serves', { count: recipe.servings })),
   ]
     .filter(Boolean)
     .join(' · ');
   const matchBadge =
     search.include.size > 0
-      ? `<span class="match-badge">${score}/${search.include.size} ${pluralize(search.include.size, 'tag')} matched</span>`
+      ? `<span class="match-badge">${escapeHtml(t('cat.matched', { score, total: search.include.size }))}</span>`
       : '';
 
   return `
     <article class="recipe-card" data-category="${cuisine ? 'cuisine' : 'method'}">
       <a class="card-link" href="#/recipe/${encodeURIComponent(recipe.id)}">
         <div class="card-top">
-          <span class="card-monogram" aria-hidden="true">${escapeHtml(recipe.title.charAt(0))}</span>
+          <span class="card-monogram" aria-hidden="true">${escapeHtml([...title][0] ?? '')}</span>
           ${matchBadge}
         </div>
-        <h3>${escapeHtml(recipe.title)}</h3>
-        ${recipe.description ? `<p class="card-description">${escapeHtml(recipe.description)}</p>` : ''}
+        <h3>${escapeHtml(title)}</h3>
+        ${description ? `<p class="card-description">${escapeHtml(description)}</p>` : ''}
         <p class="card-meta">${meta}</p>
         <div class="card-tags">${tags}</div>
-        <span class="card-cta">View recipe <span aria-hidden="true">→</span></span>
+        <span class="card-cta">${escapeHtml(t('cat.view'))} <span aria-hidden="true">→</span></span>
       </a>
     </article>`;
 }

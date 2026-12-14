@@ -1,9 +1,18 @@
-import { buildCatalogue } from './catalogue.js';
+import { buildCatalogue, fold } from './catalogue.js';
+import {
+  getLang,
+  LANGUAGES,
+  onLangChange,
+  rt,
+  setDictionary,
+  setLang,
+  t,
+} from './i18n.js';
 import { validate } from './schema-validator.js';
 import { createSearchState } from './search.js';
 import { renderCatalogueView } from './ui/catalogue-view.js';
 import { renderRecipeView } from './ui/recipe-view.js';
-import { escapeHtml, pluralize } from './ui/dom.js';
+import { escapeHtml } from './ui/dom.js';
 
 const app = document.querySelector('#app');
 const diagnostics = document.querySelector('#diagnostics');
@@ -14,30 +23,78 @@ const state = {
   portions: new Map(),
 };
 
+let lastFatal = null;
+
+setupLanguageSwitch();
 start();
+
+function setupLanguageSwitch() {
+  const container = document.querySelector('#lang-switch');
+  container.innerHTML = LANGUAGES.map(
+    (language) =>
+      `<button type="button" data-lang="${language.code}" lang="${language.htmlLang}" title="${escapeHtml(language.name)}">${escapeHtml(language.label)}</button>`,
+  ).join('');
+  container.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-lang]');
+    if (button) setLang(button.dataset.lang);
+  });
+
+  applyStaticText();
+  onLangChange(() => {
+    applyStaticText();
+    if (lastFatal) {
+      renderFatal(...lastFatal);
+      return;
+    }
+    if (!state.catalogue) return;
+    renderDiagnostics(state.catalogue);
+    const scroll = window.scrollY;
+    route();
+    window.scrollTo(0, scroll);
+  });
+}
+
+/** Text that lives in index.html: elements marked with data-i18n(-attr). */
+function applyStaticText() {
+  const lang = getLang();
+  document.documentElement.lang =
+    LANGUAGES.find((language) => language.code === lang)?.htmlLang ?? lang;
+  for (const element of document.querySelectorAll('[data-i18n]')) {
+    element.textContent = t(element.dataset.i18n);
+  }
+  for (const element of document.querySelectorAll('[data-i18n-attr]')) {
+    for (const pair of element.dataset.i18nAttr.split(';')) {
+      const [attribute, key] = pair.split(':').map((part) => part.trim());
+      if (attribute && key) element.setAttribute(attribute, t(key));
+    }
+  }
+  for (const button of document.querySelectorAll('#lang-switch [data-lang]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
+  }
+}
 
 async function start() {
   if (location.protocol === 'file:') {
-    renderFatal(
-      'This catalogue loads recipe files with fetch, so it needs a local web server.',
-      'Run <code>python3 -m http.server 8080</code> in this folder, then open <code>http://localhost:8080</code>.',
-    );
+    renderFatal('fatal.file', 'fatal.fileHint');
     return;
   }
 
   app.innerHTML = `
     <div class="loading-state">
       <span class="loading-mark" aria-hidden="true"></span>
-      <p>Loading the recipe files…</p>
+      <p>${escapeHtml(t('loading'))}</p>
     </div>`;
 
   try {
-    const [recipeSchema, manifestSchema, units, manifest] = await Promise.all([
+    const [recipeSchema, translationSchema, manifestSchema, units, manifest, dictionary] = await Promise.all([
       fetchJson('schema/recipe.schema.json'),
+      fetchJson('schema/translation.schema.json'),
       fetchJson('schema/manifest.schema.json'),
       fetchJson('data/units.json'),
       fetchJson('recipes/manifest.json'),
+      fetchJson('data/i18n.json'),
     ]);
+    setDictionary(dictionary);
 
     const manifestErrors = validate(manifestSchema, manifest);
     if (manifestErrors.length > 0) {
@@ -47,7 +104,8 @@ async function start() {
     }
 
     const entries = await loadRecipeFiles(manifest.recipes);
-    const catalogue = buildCatalogue(entries, { schema: recipeSchema, units });
+    const catalogue = buildCatalogue(entries, { schema: recipeSchema, translationSchema, units });
+    addTranslatedTagsToSearch(catalogue, dictionary);
     state.catalogue = catalogue;
 
     renderDiagnostics(catalogue);
@@ -57,7 +115,21 @@ async function start() {
       window.scrollTo(0, 0);
     });
   } catch (error) {
-    renderFatal(error.message);
+    renderFatal(null, null, error.message);
+  }
+}
+
+/** Let a search for "空气炸" find recipes tagged method: air-fry, in any language. */
+function addTranslatedTagsToSearch(catalogue, dictionary) {
+  for (const recipe of catalogue.recipes) {
+    const extra = [];
+    for (const translations of Object.values(dictionary ?? {})) {
+      for (const tag of recipe.tagList) {
+        const label = translations.tags?.[tag.category]?.[tag.value];
+        if (label) extra.push(label);
+      }
+    }
+    if (extra.length > 0) recipe.searchText += ` ${fold(extra.join(' '))}`;
   }
 }
 
@@ -113,7 +185,7 @@ function route() {
       return;
     }
 
-    document.title = `${recipe.title} · Recipe Catalogue`;
+    document.title = `${rt(recipe, 'title')} · ${t('site.brand')}`;
     renderRecipeView(app, {
       recipe,
       catalogue: state.catalogue,
@@ -129,7 +201,7 @@ function route() {
     return;
   }
 
-  document.title = 'Recipe catalogue';
+  document.title = t('site.title');
   renderCatalogueView(app, {
     catalogue: state.catalogue,
     search: state.search,
@@ -161,12 +233,10 @@ function renderDiagnostics(catalogue) {
   const summaryParts = [];
   if (errors.length > 0) {
     const failedFiles = new Set(errors.map((error) => error.file)).size;
-    summaryParts.push(
-      `${failedFiles} recipe ${pluralize(failedFiles, 'file')} could not be loaded`,
-    );
+    summaryParts.push(t('diag.failed', { count: failedFiles }));
   }
   if (warnings.length > 0) {
-    summaryParts.push(`${warnings.length} ${pluralize(warnings.length, 'warning')}`);
+    summaryParts.push(t('diag.warnings', { count: warnings.length }));
   }
 
   diagnostics.innerHTML = `
@@ -179,20 +249,20 @@ function renderDiagnostics(catalogue) {
         ${errors.map((error) => diagnosticItem(error, 'error')).join('')}
         ${warnings.map((warning) => diagnosticItem(warning, 'warning')).join('')}
       </div>
-      <p class="diagnostics-footnote">Invalid files are skipped; the rest of the catalogue still loads.</p>
+      <p class="diagnostics-footnote">${escapeHtml(t('diag.footnote'))}</p>
     </details>`;
 }
 
 function diagnosticItem(problem, level) {
   const locationParts = [
     problem.file,
-    problem.line ? `line ${problem.line}` : '',
+    problem.line ? t('diag.line', { line: problem.line }) : '',
     problem.path ? problem.path : '',
   ].filter(Boolean);
 
   return `
     <div class="diagnostic diagnostic--${level}">
-      <span class="diagnostic-level">${level === 'error' ? 'error' : 'warning'}</span>
+      <span class="diagnostic-level">${escapeHtml(t(level === 'error' ? 'diag.error' : 'diag.warning'))}</span>
       <div>
         <span class="diagnostic-location">${escapeHtml(locationParts.join(' · '))}</span>
         <p>${escapeHtml(problem.message)}</p>
@@ -201,23 +271,33 @@ function diagnosticItem(problem, level) {
 }
 
 function renderNotFound(id) {
-  document.title = 'Recipe not found · Recipe catalogue';
+  document.title = t('notFound.docTitle');
+  const body = escapeHtml(t('notFound.body')).replace(
+    '{id}',
+    `<code>${escapeHtml(id)}</code>`,
+  );
   app.innerHTML = `
     <div class="not-found">
-      <p class="eyebrow">404 · Recipe not found</p>
-      <h1>That recipe is not on the shelf.</h1>
-      <p>No recipe with the id <code>${escapeHtml(id)}</code> was loaded. It may have failed validation — check the diagnostics above.</p>
-      <a class="button" href="#/">Back to the catalogue</a>
+      <p class="eyebrow">${escapeHtml(t('notFound.eyebrow'))}</p>
+      <h1>${escapeHtml(t('notFound.title'))}</h1>
+      <p>${body}</p>
+      <a class="button" href="#/">${escapeHtml(t('notFound.back'))}</a>
     </div>`;
 }
 
-function renderFatal(message, hint = '') {
+/**
+ * messageKey and hintKey are i18n keys (their strings may contain markup);
+ * rawMessage is an untranslated error message, shown escaped.
+ */
+function renderFatal(messageKey, hintKey = null, rawMessage = '') {
+  lastFatal = [messageKey, hintKey, rawMessage];
+  const message = messageKey ? t(messageKey) : rawMessage;
   app.innerHTML = `
     <div class="fatal-state">
-      <p class="eyebrow">Could not start</p>
-      <h1>The catalogue could not load.</h1>
+      <p class="eyebrow">${escapeHtml(t('fatal.eyebrow'))}</p>
+      <h1>${escapeHtml(t('fatal.title'))}</h1>
       <p>${escapeHtml(message)}</p>
-      ${hint ? `<p class="fatal-hint">${hint}</p>` : ''}
-      <p class="fatal-hint">You can also validate the files from a terminal with <code>npm run validate</code>.</p>
+      ${hintKey ? `<p class="fatal-hint">${t(hintKey)}</p>` : ''}
+      <p class="fatal-hint">${t('fatal.validate')}</p>
     </div>`;
 }

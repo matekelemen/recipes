@@ -1,6 +1,17 @@
 import { humanizeTag } from '../catalogue.js';
+import {
+  categoryLabel,
+  ingredientName,
+  ingredientNote,
+  isUntranslated,
+  recipeSteps,
+  rt,
+  t,
+  tagLabel,
+  unitLabel,
+} from '../i18n.js';
 import { formatQuantity } from '../units.js';
-import { escapeHtml, pluralize, tagPillHtml } from './dom.js';
+import { escapeHtml, tagPillHtml } from './dom.js';
 
 const MAX_PORTIONS = 100;
 const MAX_NESTING = 4;
@@ -21,10 +32,16 @@ export function renderRecipeView(
   let target = clampPortions(Number.isFinite(portions) ? portions : baseServings, baseServings);
   const expanded = new Set();
   const categoryLabels = new Map(
-    (catalogue.tagGroups ?? []).map((group) => [group.key, group.label]),
+    (catalogue.tagGroups ?? []).map((group) => [group.key, categoryLabel(group.key, group.label)]),
   );
-  const authoredTags = recipe.tagList.filter((tag) => tag.category !== 'ingredient');
+  const authoredTags = recipe.tagList
+    .filter((tag) => tag.category !== 'ingredient')
+    .map((tag) => ({ ...tag, label: tagLabel(tag) }));
   const linkedRecipes = uniqueLinks(recipe, catalogue);
+  const title = rt(recipe, 'title');
+  const description = rt(recipe, 'description');
+  const time = rt(recipe, 'time');
+  const steps = recipeSteps(recipe);
 
   const eyebrow = authoredTags
     .filter((tag) => tag.category === 'cuisine' || tag.category === 'temperature')
@@ -35,51 +52,55 @@ export function renderRecipeView(
     .map((tag) =>
       tagPillHtml(tag, {
         interactive: true,
-        title: `Search recipes tagged ${categoryLabels.get(tag.category) ?? humanizeTag(tag.category)}: ${tag.label}`,
+        title: t('recipe.searchTag', {
+          category: categoryLabels.get(tag.category) ?? humanizeTag(tag.category),
+          label: tag.label,
+        }),
       }),
     )
     .join('');
 
   root.innerHTML = `
     <div class="recipe-page">
-      <a class="back-link" href="#/"><span aria-hidden="true">←</span> All recipes</a>
+      <a class="back-link" href="#/"><span aria-hidden="true">←</span> ${escapeHtml(t('recipe.back'))}</a>
 
       <header class="recipe-hero">
         ${eyebrow ? `<p class="eyebrow tag-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}
-        <h1>${escapeHtml(recipe.title)}</h1>
-        ${recipe.description ? `<p class="lede">${escapeHtml(recipe.description)}</p>` : ''}
+        <h1>${escapeHtml(title)}</h1>
+        ${description ? `<p class="lede">${escapeHtml(description)}</p>` : ''}
         <div class="recipe-meta-row">
-          ${recipe.time ? `<span class="meta-chip">${escapeHtml(recipe.time)}</span>` : ''}
-          <span class="meta-chip">Serves ${escapeHtml(baseServings)}</span>
-          ${linkedRecipes.length > 0 ? `<span class="meta-chip">${linkedRecipes.length} linked ${pluralize(linkedRecipes.length, 'recipe')}</span>` : ''}
-          ${sourceHtml(recipe.source)}
+          ${time ? `<span class="meta-chip">${escapeHtml(time)}</span>` : ''}
+          <span class="meta-chip">${escapeHtml(t('cat.serves', { count: baseServings }))}</span>
+          ${linkedRecipes.length > 0 ? `<span class="meta-chip">${escapeHtml(t('recipe.linkedCount', { count: linkedRecipes.length }))}</span>` : ''}
+          ${sourceHtml(rt(recipe, 'source'))}
         </div>
         ${tagsHtml ? `<div class="recipe-tags">${tagsHtml}</div>` : ''}
       </header>
 
+      ${isUntranslated(recipe) ? `<p class="inline-alert translation-note" role="note">${escapeHtml(t('recipe.untranslated'))}</p>` : ''}
       ${warningHtml(warnings)}
 
-      <section class="portion-bar" aria-label="Scale this recipe">
+      <section class="portion-bar" aria-label="${escapeHtml(t('recipe.scale'))}">
         <div class="portion-copy">
-          <span class="field-label">Portion setter</span>
+          <span class="field-label">${escapeHtml(t('recipe.portionSetter'))}</span>
           <p class="portion-note" id="portion-note" aria-live="polite"></p>
         </div>
         <div class="portion-controls">
           <div class="portion-stepper">
-            <button type="button" id="portion-minus" aria-label="Decrease portions">−</button>
-            <label class="sr-only" for="portion-input">Number of portions</label>
+            <button type="button" id="portion-minus" aria-label="${escapeHtml(t('recipe.decrease'))}">−</button>
+            <label class="sr-only" for="portion-input">${escapeHtml(t('recipe.portionCount'))}</label>
             <input id="portion-input" type="number" min="1" max="${MAX_PORTIONS}" step="1" inputmode="decimal" value="${target}" />
-            <button type="button" id="portion-plus" aria-label="Increase portions">+</button>
+            <button type="button" id="portion-plus" aria-label="${escapeHtml(t('recipe.increase'))}">+</button>
           </div>
-          <span class="portion-unit">portions</span>
-          <button type="button" class="text-button" id="portion-reset">Reset</button>
+          <span class="portion-unit">${escapeHtml(t('recipe.portions'))}</span>
+          <button type="button" class="text-button" id="portion-reset">${escapeHtml(t('recipe.reset'))}</button>
         </div>
       </section>
 
       <div class="recipe-layout">
         <section class="recipe-section ingredients-section" aria-labelledby="ingredients-heading">
           <div class="section-heading">
-            <h2 id="ingredients-heading">Ingredients</h2>
+            <h2 id="ingredients-heading">${escapeHtml(t('recipe.ingredients'))}</h2>
             <span class="section-note" id="ingredient-count"></span>
           </div>
           <div id="ingredients-body"></div>
@@ -87,11 +108,11 @@ export function renderRecipeView(
 
         <section class="recipe-section method-section" aria-labelledby="method-heading">
           <div class="section-heading">
-            <h2 id="method-heading">Method</h2>
-            <span class="section-note">${recipe.steps.length} ${pluralize(recipe.steps.length, 'step')}</span>
+            <h2 id="method-heading">${escapeHtml(t('recipe.method'))}</h2>
+            <span class="section-note">${escapeHtml(t('recipe.steps', { count: steps.length }))}</span>
           </div>
           <ol class="steps">
-            ${recipe.steps.map((step) => `<li><div class="step-text">${escapeHtml(step)}</div></li>`).join('')}
+            ${steps.map((step) => `<li><div class="step-text">${escapeHtml(step)}</div></li>`).join('')}
           </ol>
         </section>
       </div>
@@ -159,9 +180,12 @@ export function renderRecipeView(
     const factor = target / baseServings;
     portionNote.textContent =
       Math.abs(factor - 1) < 1e-9
-        ? `Base recipe: ${portionText(baseServings, units)}.`
-        : `Scaled ×${formatFactor(factor)} from ${portionText(baseServings, units)}.`;
-    ingredientCount.textContent = `for ${portionText(target, units)}`;
+        ? t('recipe.base', { portions: portionText(baseServings, units) })
+        : t('recipe.scaled', {
+            factor: formatFactor(factor),
+            portions: portionText(baseServings, units),
+          });
+    ingredientCount.textContent = t('recipe.for', { portions: portionText(target, units) });
     minusButton.disabled = target <= 1;
     plusButton.disabled = target >= MAX_PORTIONS;
     resetButton.disabled = Math.abs(target - baseServings) < 1e-9;
@@ -189,36 +213,38 @@ function ingredientItems({ recipe, factor, path, depth, ancestry, expanded, cata
   return recipe.ingredients
     .map((ingredient, index) => {
       const key = `${path}:${index}`;
+      const name = ingredientName(recipe, index);
+      const note = ingredientNote(recipe, index);
       const quantity = quantityHtml(ingredient, factor, units);
       const targetRecipe = ingredient.ref ? catalogue.byId.get(ingredient.ref) : null;
       const isExpanded = expanded.has(key);
       const canExpand =
         Boolean(targetRecipe) && depth < MAX_NESTING && !ancestry.has(targetRecipe.id);
 
-      let nameHtml = escapeHtml(ingredient.name);
+      let nameHtml = escapeHtml(name);
       if (targetRecipe) {
-        nameHtml = `<a class="ingredient-link" href="#/recipe/${encodeURIComponent(targetRecipe.id)}">${escapeHtml(ingredient.name)}</a>`;
+        nameHtml = `<a class="ingredient-link" href="#/recipe/${encodeURIComponent(targetRecipe.id)}">${escapeHtml(name)}</a>`;
       }
 
       let extra = '';
       if (ingredient.ref && !targetRecipe) {
-        extra = `<p class="inline-warning">Linked recipe "${escapeHtml(ingredient.ref)}" is not available.</p>`;
+        extra = `<p class="inline-warning">${escapeHtml(t('recipe.missingLink', { id: ingredient.ref }))}</p>`;
       } else if (ingredient.ref && targetRecipe && ancestry.has(targetRecipe.id)) {
-        extra = `<p class="inline-warning">Circular reference to "${escapeHtml(targetRecipe.title)}"; not expanded.</p>`;
+        extra = `<p class="inline-warning">${escapeHtml(t('recipe.circular', { title: rt(targetRecipe, 'title') }))}</p>`;
       } else if (ingredient.ref && targetRecipe && depth >= MAX_NESTING) {
-        extra = `<p class="inline-warning">Nested recipe limit reached. Open the linked recipe to see its ingredients.</p>`;
+        extra = `<p class="inline-warning">${escapeHtml(t('recipe.nestLimit'))}</p>`;
       }
 
       if (canExpand) {
-        extra += `<button type="button" class="link-button" data-expand="${escapeHtml(key)}" aria-expanded="${isExpanded}">${isExpanded ? 'Hide ingredients' : 'Show ingredients'}</button>`;
+        extra += `<button type="button" class="link-button" data-expand="${escapeHtml(key)}" aria-expanded="${isExpanded}">${escapeHtml(t(isExpanded ? 'recipe.hideIngredients' : 'recipe.showIngredients'))}</button>`;
         if (isExpanded) {
           const targetPortions = ingredient.amount * factor;
           const nestedFactor = targetPortions / targetRecipe.servings;
           extra += `
             <div class="nested-recipe">
               <div class="nested-head">
-                <span>${escapeHtml(targetRecipe.title)} · ${portionText(targetPortions, units)}</span>
-                <a class="text-link" href="#/recipe/${encodeURIComponent(targetRecipe.id)}">Open recipe <span aria-hidden="true">→</span></a>
+                <span>${escapeHtml(rt(targetRecipe, 'title'))} · ${escapeHtml(portionText(targetPortions, units))}</span>
+                <a class="text-link" href="#/recipe/${encodeURIComponent(targetRecipe.id)}">${escapeHtml(t('recipe.open'))} <span aria-hidden="true">→</span></a>
               </div>
               <ul class="ingredient-list ingredient-list--nested">
                 ${ingredientItems({
@@ -242,8 +268,8 @@ function ingredientItems({ recipe, factor, path, depth, ancestry, expanded, cata
           <div class="ingredient-main">
             <div class="ingredient-line">
               <span class="ingredient-name">${nameHtml}</span>
-              ${ingredient.ref ? '<span class="linked-badge">linked recipe</span>' : ''}
-              ${ingredient.note ? `<span class="ingredient-note">${escapeHtml(ingredient.note)}</span>` : ''}
+              ${ingredient.ref ? `<span class="linked-badge">${escapeHtml(t('recipe.linkedBadge'))}</span>` : ''}
+              ${note ? `<span class="ingredient-note">${escapeHtml(note)}</span>` : ''}
             </div>
             ${extra}
           </div>
@@ -253,16 +279,16 @@ function ingredientItems({ recipe, factor, path, depth, ancestry, expanded, cata
 }
 
 function quantityHtml(ingredient, factor, units) {
-  if (ingredient.amount === null) return '<span class="to-taste">to taste</span>';
+  if (ingredient.amount === null) return `<span class="to-taste">${escapeHtml(t('recipe.toTaste'))}</span>`;
   const quantity = formatQuantity(ingredient.amount * factor, ingredient.unit, units);
   return `<span class="qty-value">${escapeHtml(quantity.value)}</span>${
-    quantity.unit ? ` <span class="qty-unit">${escapeHtml(quantity.unit)}</span>` : ''
+    quantity.unit ? ` <span class="qty-unit">${escapeHtml(unitLabel(quantity.unit))}</span>` : ''
   }`;
 }
 
 function portionText(value, units) {
   const quantity = formatQuantity(value, 'portion', units);
-  return `${quantity.value} ${quantity.unit}`.trim();
+  return `${quantity.value} ${unitLabel(quantity.unit)}`.trim();
 }
 
 function clampPortions(value, fallback) {
@@ -289,18 +315,18 @@ function linkedRecipesHtml(linkedRecipes) {
   return `
     <section class="linked-recipes" aria-labelledby="linked-heading">
       <div class="section-heading">
-        <h2 id="linked-heading">Recipes used here</h2>
-        <span class="section-note">Shared components, linked by id</span>
+        <h2 id="linked-heading">${escapeHtml(t('recipe.usedHere'))}</h2>
+        <span class="section-note">${escapeHtml(t('recipe.usedHereNote'))}</span>
       </div>
       <div class="linked-grid">
         ${linkedRecipes
           .map(
             (recipe) => `
               <a class="linked-card" href="#/recipe/${encodeURIComponent(recipe.id)}">
-                <span class="eyebrow">Linked recipe</span>
-                <strong>${escapeHtml(recipe.title)}</strong>
-                <span class="linked-meta">${[recipe.time ? escapeHtml(recipe.time) : '', `Serves ${escapeHtml(recipe.servings)}`].filter(Boolean).join(' · ')}</span>
-                <span class="card-cta">Open <span aria-hidden="true">→</span></span>
+                <span class="eyebrow">${escapeHtml(t('recipe.linkedRecipe'))}</span>
+                <strong>${escapeHtml(rt(recipe, 'title'))}</strong>
+                <span class="linked-meta">${[rt(recipe, 'time') ? escapeHtml(rt(recipe, 'time')) : '', escapeHtml(t('cat.serves', { count: recipe.servings }))].filter(Boolean).join(' · ')}</span>
+                <span class="card-cta">${escapeHtml(t('recipe.openShort'))} <span aria-hidden="true">→</span></span>
               </a>`,
           )
           .join('')}
@@ -311,16 +337,16 @@ function linkedRecipesHtml(linkedRecipes) {
 function sourceHtml(source) {
   if (!source) return '';
   if (/^https?:\/\//i.test(source)) {
-    return `<a class="meta-chip" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source <span aria-hidden="true">↗</span></a>`;
+    return `<a class="meta-chip" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('recipe.source'))} <span aria-hidden="true">↗</span></a>`;
   }
-  return `<span class="meta-chip">Source: ${escapeHtml(source)}</span>`;
+  return `<span class="meta-chip">${escapeHtml(t('recipe.sourceNamed', { source }))}</span>`;
 }
 
 function warningHtml(warnings) {
   if (warnings.length === 0) return '';
   return `
     <div class="inline-alert" role="status">
-      <strong>Check this recipe</strong>
+      <strong>${escapeHtml(t('recipe.check'))}</strong>
       <ul>${warnings.map((warning) => `<li>${escapeHtml(warning.message)}</li>`).join('')}</ul>
     </div>`;
 }

@@ -26,8 +26,14 @@ export function createSearchState(overrides = {}) {
  *   the "cook with what I have" mode: select the ingredients in your fridge
  *   and only recipes whose ingredients are all covered will match.
  * - sort "fit": rank by the number of included tags that match.
+ *
+ * options.title(recipe) gives the title to sort by (the displayed, possibly
+ * translated title) and options.compare compares two titles.
  */
-export function searchRecipes(recipes, state) {
+export function searchRecipes(recipes, state, options = {}) {
+  const titleOf = options.title ?? ((recipe) => recipe.title);
+  const compare =
+    options.compare ?? ((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const include = state.include ?? new Set();
   const exclude = state.exclude ?? new Set();
   const mode = state.mode ?? 'any';
@@ -95,7 +101,7 @@ export function searchRecipes(recipes, state) {
 
   hits.sort((a, b) => {
     if (sort === 'fit' && b.score !== a.score) return b.score - a.score;
-    return a.recipe.title.localeCompare(b.recipe.title, undefined, { sensitivity: 'base' });
+    return compare(titleOf(a.recipe), titleOf(b.recipe));
   });
 
   return hits;

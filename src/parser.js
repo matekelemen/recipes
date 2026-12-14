@@ -20,9 +20,18 @@
  *   - Heat the oven.
  *   - A continuation line must be indented.
  *
+ * A translation file (e.g. lasagne_cn.recipe next to lasagne_en.recipe) uses
+ * the same syntax with { translation: true }: only title, description, time
+ * and source, plus ingredients as "name" or "name | note" lines (one per
+ * ingredient of the original, same order) and steps. Amounts, servings and
+ * tags always come from the original file.
+ *
  * Keeping the grammar this small means errors can point at an exact line and
  * the format stays pleasant to write by hand.
  */
+
+/** Header keys a translation file may contain. */
+export const TRANSLATABLE_KEYS = ['title', 'description', 'time', 'source'];
 
 export class RecipeParseError extends Error {
   constructor(message, line = null) {
@@ -32,7 +41,7 @@ export class RecipeParseError extends Error {
   }
 }
 
-export function parseRecipe(source) {
+export function parseRecipe(source, { translation = false } = {}) {
   if (typeof source !== 'string') {
     throw new TypeError('Recipe source must be a string.');
   }
@@ -58,6 +67,9 @@ export function parseRecipe(source) {
     if (sectionMatch) {
       const key = sectionMatch[1];
       const value = sectionMatch[2].trim();
+      if (translation && key === 'tags') {
+        fail('A translation file has no "tags:"; tags come from the original recipe (translate tag names in data/i18n.json).', index);
+      }
       if (seen.has(key)) fail(`Section "${key}" appears more than once.`, index);
       seen.add(key);
       if (value !== '') {
@@ -82,6 +94,12 @@ export function parseRecipe(source) {
       if (seen.has(key)) fail(`Property "${key}" is defined more than once.`, index);
       seen.add(key);
       if (value === '') fail(`Property "${key}" needs a value.`, index);
+      if (translation && !TRANSLATABLE_KEYS.includes(key)) {
+        fail(
+          `A translation file cannot set "${key}"; it comes from the original recipe. Allowed: ${TRANSLATABLE_KEYS.join(', ')}.`,
+          index,
+        );
+      }
 
       if (key === 'servings') {
         if (!/^\d+(?:[.,]\d+)?$/.test(value)) {
@@ -127,7 +145,11 @@ export function parseRecipe(source) {
       if (!match) {
         fail('Expected an ingredient line starting with "-".', index);
       }
-      doc.ingredients.push(parseIngredient(match[1], index, fail));
+      doc.ingredients.push(
+        translation
+          ? parseTranslatedIngredient(match[1], index, fail)
+          : parseIngredient(match[1], index, fail),
+      );
       continue;
     }
 
@@ -206,6 +228,34 @@ function parseIngredient(raw, index, fail) {
   const ingredient = { amount, unit, name };
   if (parts.length === 3) ingredient.note = note;
   if (ref) ingredient.ref = ref;
+  return ingredient;
+}
+
+/** A translated ingredient line: "name" or "name | note". Amounts stay in the original. */
+function parseTranslatedIngredient(raw, index, fail) {
+  const parts = raw.split('|').map((part) => part.trim());
+  if (parts.length > 2) {
+    fail(
+      'A translated ingredient is "name" or "name | note"; amounts come from the original recipe.',
+      index,
+    );
+  }
+  const [name, note] = parts;
+  if (name === '') fail('A translated ingredient name cannot be empty.', index);
+  const looksLikeAmount =
+    /^(?:\d+(?:[.,]\d+)?|\d+\s+\d+\/\d+|\d+\/\d+)(?:\s+[A-Za-z][A-Za-z0-9.]*)?$/.test(name) ||
+    /^(q\.?s\.?|to taste|as needed)$/i.test(name);
+  if (parts.length === 2 && looksLikeAmount) {
+    fail(
+      `"${name}" looks like an amount. Write only "name" or "name | note"; amounts come from the original recipe.`,
+      index,
+    );
+  }
+  if (parts.length === 2 && note === '') {
+    fail('A translated ingredient note cannot be empty after "|".', index);
+  }
+  const ingredient = { name };
+  if (parts.length === 2) ingredient.note = note;
   return ingredient;
 }
 

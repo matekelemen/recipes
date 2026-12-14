@@ -3,40 +3,69 @@ import { validate } from './schema-validator.js';
 import { normalizeUnit } from './units.js';
 
 /**
+ * File-name suffixes and the language they hold. "name_en.recipe" (or plain
+ * "name.recipe") is the original; "name_cn.recipe" is its Chinese translation.
+ */
+export const TRANSLATION_SUFFIXES = { cn: 'zh' };
+
+/** { base, lang } for a translation file name, or null for an original recipe. */
+export function translationFileInfo(file) {
+  const match = /^(.*)_([a-z]{2})\.recipe$/.exec(file);
+  if (!match || !TRANSLATION_SUFFIXES[match[2]]) return null;
+  return { base: match[1], suffix: match[2], lang: TRANSLATION_SUFFIXES[match[2]] };
+}
+
+/** The shared base of "pot-roast_en.recipe" / "pot-roast.recipe": "pot-roast". */
+function originalBase(file) {
+  return file.replace(/(?:_en)?\.recipe$/, '');
+}
+
+/**
  * Turn parsed and validated recipe documents into the catalogue model:
  * canonical units, derived ingredient tags, tag indexes and cross-references.
  */
-export function buildCatalogue(entries, { schema, units }) {
+export function buildCatalogue(entries, { schema, translationSchema, units }) {
   const recipes = [];
   const errors = [];
   const warnings = [];
   const byId = new Map();
+  const byBase = new Map();
+  const translationEntries = [];
 
-  for (const entry of entries) {
+  const parse = (entry, options) => {
     if (entry.error) {
       errors.push({ file: entry.file, message: entry.error });
-      continue;
+      return null;
     }
-
     let doc;
     try {
-      doc = parseRecipe(entry.source);
+      doc = parseRecipe(entry.source, options);
     } catch (error) {
       if (error instanceof RecipeParseError) {
         errors.push({ file: entry.file, line: error.line, message: error.message });
       } else {
         errors.push({ file: entry.file, message: error.message });
       }
-      continue;
+      return null;
     }
-
-    const schemaErrors = validate(schema, doc);
+    const schemaErrors = validate(options.translation ? translationSchema : schema, doc);
     if (schemaErrors.length > 0) {
       for (const problem of schemaErrors) {
         errors.push({ file: entry.file, path: problem.path, message: problem.message });
       }
+      return null;
+    }
+    return doc;
+  };
+
+  for (const entry of entries) {
+    if (translationFileInfo(entry.file)) {
+      translationEntries.push(entry);
       continue;
     }
+
+    const doc = parse(entry, { translation: false });
+    if (!doc) continue;
 
     let recipe;
     try {
@@ -56,8 +85,44 @@ export function buildCatalogue(entries, { schema, units }) {
 
     recipe.file = entry.file;
     byId.set(recipe.id, recipe);
+    byBase.set(originalBase(entry.file), recipe);
     recipes.push(recipe);
   }
+
+  for (const entry of translationEntries) {
+    const { base, suffix, lang } = translationFileInfo(entry.file);
+    const recipe = byBase.get(base);
+    if (!recipe) {
+      errors.push({
+        file: entry.file,
+        message: `No recipe "${base}_en.recipe" (or "${base}.recipe") was loaded for this translation.`,
+      });
+      continue;
+    }
+    if (recipe.i18n[lang]) {
+      errors.push({ file: entry.file, message: `"${recipe.file}" already has a ${suffix} translation.` });
+      continue;
+    }
+    const doc = parse(entry, { translation: true });
+    if (!doc) continue;
+
+    const translation = { ...doc };
+    const warn = (message) =>
+      warnings.push({ file: entry.file, recipeId: recipe.id, recipeIds: [recipe.id], message });
+    // Names must line up with amounts; a mismatched list is dropped rather than shifted.
+    if (translation.ingredients && translation.ingredients.length !== recipe.ingredients.length) {
+      warn(
+        `Has ${translation.ingredients.length} ingredients but ${recipe.file} has ${recipe.ingredients.length}; the translated ingredient names are ignored.`,
+      );
+      delete translation.ingredients;
+    }
+    if (translation.steps && translation.steps.length !== recipe.steps.length) {
+      warn(`Has ${translation.steps.length} steps but ${recipe.file} has ${recipe.steps.length}.`);
+    }
+    recipe.i18n[lang] = translation;
+  }
+
+  for (const recipe of recipes) indexRecipe(recipe);
 
   for (const recipe of recipes) {
     for (const ingredient of recipe.ingredients) {
@@ -138,8 +203,14 @@ function normalizeRecipe(doc, units) {
   if (doc.time !== undefined) recipe.time = doc.time;
   if (doc.description !== undefined) recipe.description = doc.description;
   if (doc.source !== undefined) recipe.source = doc.source;
+  recipe.i18n = {};
+  return recipe;
+}
 
-  const ingredientTags = buildIngredientTags(ingredients);
+/** Derived tags and search text; runs once translations are attached. */
+function indexRecipe(recipe) {
+  const { tags, ingredients, i18n } = recipe;
+  const ingredientTags = buildIngredientTags(ingredients, i18n);
   const tagList = [];
   for (const [category, values] of Object.entries(tags)) {
     for (const value of values) {
@@ -166,23 +237,35 @@ function normalizeRecipe(doc, units) {
       ...tagList.map((tag) => tag.label),
       ...recipe.ingredients.map((ingredient) => ingredient.name),
       ...recipe.steps,
+      ...Object.values(i18n).flatMap((translation) => [
+        translation.title ?? '',
+        translation.description ?? '',
+        translation.time ?? '',
+        ...(translation.ingredients ?? []).map((ingredient) => ingredient.name),
+        ...(translation.steps ?? []),
+      ]),
+      ...ingredientTags.flatMap((tag) => Object.values(tag.labels)),
     ].join(' '),
   );
-
-  return recipe;
 }
 
-function buildIngredientTags(ingredients) {
+function buildIngredientTags(ingredients, i18n = {}) {
   const seen = new Map();
-  for (const ingredient of ingredients) {
+  ingredients.forEach((ingredient, index) => {
     const value = ingredient.ref ?? slugifyTag(ingredient.name);
-    if (!value || seen.has(value)) continue;
+    if (!value || seen.has(value)) return;
+    const labels = {};
+    for (const [lang, translation] of Object.entries(i18n)) {
+      const name = translation.ingredients?.[index]?.name;
+      if (name) labels[lang] = name.trim().toLowerCase();
+    }
     seen.set(value, {
       category: 'ingredient',
       value,
       label: ingredient.name.trim().toLowerCase(),
+      labels,
     });
-  }
+  });
   return [...seen.values()];
 }
 
@@ -215,7 +298,7 @@ export function buildTagGroups(recipes, schema) {
       }
     }
     for (const tag of recipe.ingredientTags) {
-      addTag(ingredientGroup, tag.value, tag.label, recipe.id);
+      addTag(ingredientGroup, tag.value, tag.label, recipe.id, tag.labels);
     }
   }
 
@@ -225,9 +308,11 @@ export function buildTagGroups(recipes, schema) {
       label: group.label,
       automatic: group.automatic,
       values: [...group.values.values()]
-        .map(({ value, label, recipes: recipeIds }) => ({
+        .map(({ value, label, labels, recipes: recipeIds }) => ({
+          category: group.key,
           value,
           label,
+          labels,
           count: recipeIds.size,
         }))
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })),
@@ -235,11 +320,15 @@ export function buildTagGroups(recipes, schema) {
     .filter((group) => group.values.length > 0);
 }
 
-function addTag(group, value, label, recipeId) {
+function addTag(group, value, label, recipeId, labels = {}) {
   let tag = group.values.get(value);
   if (!tag) {
-    tag = { value, label, recipes: new Set() };
+    tag = { value, label, labels: {}, recipes: new Set() };
     group.values.set(value, tag);
+  }
+  // The first recipe that translates an ingredient names it for everyone.
+  for (const [lang, translated] of Object.entries(labels)) {
+    tag.labels[lang] ??= translated;
   }
   tag.recipes.add(recipeId);
 }

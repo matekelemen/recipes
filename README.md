@@ -34,6 +34,7 @@ npm test             # or: node --test tests/*.test.js
 - **Tags per category.** Method, cuisine, temperature and diet values are grouped separately. Ingredient tags are derived automatically.
 - **Tag search.** Include, exclude, “any”, “all”, “fully covered”, “only these” and best-fit ordering. A tag filter makes large categories — especially ingredients — quick to navigate. The allowed tag sets are built by scanning the recipe files at load time — there is no hard-coded tag list.
 - **Schema validation.** A dependency-free JSON Schema validator runs the same checks in the browser and in the CLI.
+- **English / 中文.** A switch in the header changes the interface and recipe language. The choice is remembered; the first visit follows the browser language. Untranslated recipes fall back to English.
 - **Robust loading.** One bad recipe is skipped and shown in a diagnostics panel; the rest of the catalogue still works. Missing or circular links are warnings, not crashes.
 
 ## The `.recipe` format
@@ -137,6 +138,36 @@ If lasagne is scaled from 6 to 12 portions, its `4 portion` ragù becomes `8 por
 
 Missing links are warnings. Circular links are detected, reported once, and expansion stops safely.
 
+### Translations (中文)
+
+Each recipe has an English file and an optional Chinese file next to it, both listed in `recipes/manifest.json`:
+
+```text
+recipes/sesame-dressing_en.recipe   the recipe: amounts, servings, tags, English text
+recipes/sesame-dressing_cn.recipe   Chinese text only
+```
+
+The files are paired by name. The `_cn` file uses the same syntax but holds only text: `title`, `description`, `time`, `source`, the ingredient names, and the steps.
+
+```recipe
+# sesame-dressing_cn.recipe
+title: 芝麻沙拉酱
+description: 不加蛋黄酱，照样好吃的沙拉酱。
+time: 20 分钟
+
+ingredients:
+- 白芝麻
+- 大蒜 | 拍碎
+
+steps:
+- 用平底锅把芝麻炒香。
+```
+
+- Write one `name` or `name | note` line per ingredient of the English file, in the same order. Amounts, units, servings and tags always come from the English file, and unit names are translated automatically.
+- If the ingredient counts differ, the Chinese ingredient names are ignored and a warning is shown. Anything missing falls back to English, and a recipe without a `_cn` file is shown in English.
+- Tag values (`air-fry`, `chinese`…), tag categories and unit names are translated in `data/i18n.json`. Add an entry there when you introduce a new tag; untranslated tags are shown as written.
+- Interface text lives in `src/i18n.js`.
+
 ### Tags
 
 Tag categories are declared in `schema/recipe.schema.json`:
@@ -163,7 +194,7 @@ Tag chips cycle through three states: **off → include (+) → exclude (−) �
 
 ## Schema
 
-`schema/recipe.schema.json` is a JSON Schema (draft 2020-12 subset) describing the parsed recipe object. `schema/manifest.schema.json` describes the manifest.
+`schema/recipe.schema.json` is a JSON Schema (draft 2020-12 subset) describing the parsed recipe object. `schema/translation.schema.json` describes a parsed `_cn` file, and `schema/manifest.schema.json` describes the manifest.
 
 `src/schema-validator.js` implements the subset used by the schemas with no dependencies. The browser and `tools/validate.js` use the same validator and the same `buildCatalogue` pipeline, so a file that passes the CLI behaves the same online.
 
@@ -171,8 +202,8 @@ To add a unit, edit `data/units.json`. To add a tag category, add it to the sche
 
 ## Adding a recipe
 
-1. Create `recipes/my-recipe.recipe`.
-2. Add its filename to `recipes/manifest.json`.
+1. Create `recipes/my-recipe_en.recipe` (and optionally `recipes/my-recipe_cn.recipe`).
+2. Add the filenames to `recipes/manifest.json`.
 3. Run `npm run validate`.
 4. Reload the catalogue.
 
@@ -182,7 +213,8 @@ To add a unit, edit `data/units.json`. To add a tag category, add it to the sche
 index.html                 static shell
 assets/styles.css          all styling (light/dark, responsive, print)
 assets/favicon.svg
-src/app.js                 bootstrap, routing, diagnostics, portion state
+src/app.js                 bootstrap, routing, diagnostics, portion state, language switch
+src/i18n.js                interface strings (en/zh) and translation helpers
 src/parser.js              .recipe parser
 src/schema-validator.js    small JSON Schema validator
 src/units.js               unit aliases, scaling, fraction formatting
@@ -191,6 +223,7 @@ src/search.js              text + tag search and fit ordering
 src/ui/                    catalogue and recipe views
 schema/                    recipe and manifest schemas
 data/units.json            unit definitions and aliases
+data/i18n.json             tag, category and unit translations
 recipes/                   demo recipes + manifest
 tools/validate.js          CLI validation
 tests/                     parser, schema, catalogue, scaling and search tests

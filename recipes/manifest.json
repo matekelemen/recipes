@@ -1,7 +1,12 @@
 {
   "recipes": [
-    "pot-roast.recipe",
-    "sesame-dressing.recipe",
-    "fried-eggplant.recipe"
+    "pot-roast_en.recipe",
+    "pot-roast_cn.recipe",
+    "sesame-dressing_en.recipe",
+    "sesame-dressing_cn.recipe",
+    "fried-eggplant_en.recipe",
+    "fried-eggplant_cn.recipe",
+    "air-fried-chicken-breast_en.recipe",
+    "air-fried-chicken-breast_cn.recipe"
   ]
 }

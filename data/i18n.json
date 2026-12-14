@@ -1,0 +1,88 @@
+{
+  "zh": {
+    "categories": {
+      "method": "做法",
+      "cuisine": "菜系",
+      "temperature": "冷热",
+      "diet": "饮食",
+      "ingredient": "食材"
+    },
+    "tags": {
+      "method": {
+        "air-fry": "空气炸",
+        "stir-fry": "炒",
+        "pan-fry": "煎",
+        "deep-fry": "油炸",
+        "slow-cook": "慢炖",
+        "simmer": "炖煮",
+        "boil": "水煮",
+        "steam": "蒸",
+        "braise": "红烧",
+        "roast": "烤",
+        "oven-bake": "烤箱",
+        "grill": "炙烤",
+        "blend": "搅拌",
+        "assemble": "拼装",
+        "no-cook": "免烹饪"
+      },
+      "cuisine": {
+        "chinese": "中餐",
+        "north-america": "北美",
+        "turkish": "土耳其",
+        "italian": "意大利",
+        "french": "法国",
+        "japanese": "日本",
+        "korean": "韩国",
+        "thai": "泰国",
+        "indian": "印度",
+        "mexican": "墨西哥"
+      },
+      "temperature": {
+        "hot": "热菜",
+        "cold": "凉菜",
+        "warm": "温"
+      },
+      "diet": {
+        "meat": "荤",
+        "vegetarian": "素食",
+        "vegan": "纯素",
+        "high-protein": "高蛋白",
+        "pescatarian": "鱼素",
+        "gluten-free": "无麸质"
+      }
+    },
+    "units": {
+      "mg": "毫克",
+      "g": "克",
+      "kg": "千克",
+      "ml": "毫升",
+      "l": "升",
+      "tsp": "茶匙",
+      "tbsp": "汤匙",
+      "cup": "杯",
+      "cups": "杯",
+      "piece": "块",
+      "pieces": "块",
+      "clove": "瓣",
+      "cloves": "瓣",
+      "can": "罐",
+      "cans": "罐",
+      "sheet": "张",
+      "sheets": "张",
+      "slice": "片",
+      "slices": "片",
+      "sprig": "枝",
+      "sprigs": "枝",
+      "bunch": "把",
+      "bunches": "把",
+      "stalk": "根",
+      "stalks": "根",
+      "pinch": "撮",
+      "pinches": "撮",
+      "handful": "把",
+      "handfuls": "把",
+      "portion": "份",
+      "portions": "份"
+    }
+  }
+}
